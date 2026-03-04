@@ -30,11 +30,16 @@ A fully client-side web application for tracking and managing your personal DVD,
 
 ```
 notflix-media-collection/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml         # GitHub Actions: build & deploy to Pages
 ├── client/
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── vite.config.ts        # Vite build config
-│   ├── index.html            # SPA entry point
+│   ├── vite.config.ts        # Vite build config (base path for GH Pages)
+│   ├── index.html            # SPA entry point (includes redirect handler)
+│   ├── public/
+│   │   └── 404.html          # SPA redirect for GitHub Pages 404s
 │   └── src/
 │       ├── App.tsx            # Main app — view switching
 │       ├── main.tsx           # React entry
@@ -133,41 +138,54 @@ npx serve dist
 
 ## Deploying to GitHub Pages
 
-1. **Build the client:**
+This project is pre-configured for GitHub Pages deployment via GitHub Actions. Every push to `main` automatically builds and deploys the site.
 
-   ```bash
-   cd client
-   npm run build
-   ```
+### What's already configured
 
-2. **Configure the base path** (if deploying to `https://<user>.github.io/<repo>/`):
+The following changes were made to support GitHub Pages as a single-page app:
 
-   Edit `client/vite.config.ts` and add the `base` option:
+1. **Vite `base` path** — `client/vite.config.ts` includes `base: '/notflix-media-collection/'` so all asset URLs (JS, CSS, images) are prefixed with the repo name. GitHub Pages serves the site at `https://<user>.github.io/notflix-media-collection/`, not at the root.
 
+2. **SPA 404 redirect** — GitHub Pages doesn't natively support client-side routing. Two files work together to handle this:
+   - `client/public/404.html` — GitHub Pages serves this for any URL that doesn't match a file. It encodes the path into a query string and redirects to `index.html`.
+   - `client/index.html` — Contains a script in `<head>` that decodes the query string back into the correct URL using `history.replaceState`.
+
+3. **GitHub Actions workflow** — `.github/workflows/deploy.yml` runs on every push to `main`:
+   - Checks out the repo
+   - Installs dependencies (`npm ci` in `client/`)
+   - Builds the production bundle (`npm run build`)
+   - Uploads `client/dist/` as a Pages artifact
+   - Deploys to GitHub Pages
+
+4. **`.gitignore`** — Configured for a Node.js/Vite project, excluding `node_modules/`, `dist/`, `.DS_Store`, and other non-essential files.
+
+### One-time setup: enable GitHub Pages
+
+The GitHub Actions workflow handles building and deploying, but you must enable Pages on the repository once:
+
+1. Go to **Settings → Pages** on your GitHub repository
+   (`https://github.com/<user>/<repo>/settings/pages`)
+2. Under **Build and deployment → Source**, select **GitHub Actions**
+3. Click **Save**
+
+That's it. The next push to `main` (or a manual re-run from the Actions tab) will deploy the site.
+
+### After deployment
+
+- **Site URL:** `https://<user>.github.io/notflix-media-collection/`
+- Open **Settings** (gear icon) in the app and enter your OMDB API key
+- Check deployment status at `https://github.com/<user>/<repo>/actions`
+
+### Forking this repo
+
+If you fork this project and want to deploy to your own GitHub Pages:
+
+1. Update the `base` path in `client/vite.config.ts` if the repo name changes:
    ```ts
-   export default defineConfig({
-     plugins: [react()],
-     base: '/<repo-name>/',
-     // ...
-   });
+   base: '/<your-repo-name>/',
    ```
-
-   Then rebuild: `npm run build`
-
-3. **Deploy the `dist/` folder** using one of these methods:
-
-   **Option A — GitHub Actions (recommended):**
-   Push your code to GitHub. Create a workflow that builds `client/` and deploys the `dist/` folder to GitHub Pages. See [GitHub's SPA deployment docs](https://docs.github.com/en/pages).
-
-   **Option B — Manual with `gh-pages`:**
-
-   ```bash
-   npx gh-pages -d dist
-   ```
-
-4. **Visit** `https://<your-username>.github.io/<repo-name>/`
-
-5. Open **Settings** in the app and enter your OMDB API key.
+2. Enable GitHub Pages (see above) on your fork
+3. Push to `main` — the workflow will build and deploy automatically
 
 ## Deploying to Azure Static Web Apps
 
