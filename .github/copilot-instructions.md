@@ -12,8 +12,7 @@ then filter, sort, roll the dice for random picks, manage settings, and export/i
 their library. Includes three visual themes: dark (default), light, and Tron.
 
 **No backend server is required.** All data is stored in the browser's IndexedDB via
-Dexie.js. The `server/` directory contains a legacy Express+SQLite backend that is no
-longer used at runtime.
+Dexie.js. The app is deployed to GitHub Pages via a GitHub Actions workflow.
 
 ## Tech Stack
 
@@ -22,19 +21,24 @@ longer used at runtime.
 | Frontend | React 19 + TypeScript ~5.7 + Vite 6 | SPA, no router — view state via `useState<View>` |
 | Storage | IndexedDB via Dexie.js 4 | `NotFlixDB` database with `movies` table, persists in browser |
 | Movie API | OMDB (omdbapi.com) | Free tier, called directly from browser, API key in `localStorage` |
-| Legacy backend | Express 4 + SQLite (in `server/`) | **Not used at runtime** — kept for reference only |
+| Hosting | GitHub Pages | Static site deployed via GitHub Actions on push to `main` |
 
 ## Directory Layout
 
 ```
 root
-├── package.json                # Root scripts (legacy — not needed for client-only)
+├── .github/
+│   ├── copilot-instructions.md # This file — AI agent context
+│   └── workflows/
+│       └── deploy.yml          # GitHub Actions: build & deploy to Pages
 │
 ├── client/
 │   ├── package.json            # Client deps: react, dexie, vite, typescript
 │   ├── tsconfig.json
-│   ├── vite.config.ts          # Vite build config (no proxy)
-│   ├── index.html              # SPA entry point
+│   ├── vite.config.ts          # Vite build config (base: '/notflix-media-collection/')
+│   ├── index.html              # SPA entry point (includes redirect handler script)
+│   ├── public/
+│   │   └── 404.html            # SPA redirect for GitHub Pages 404s
 │   └── src/
 │       ├── App.tsx             # Main app — view switching (collection | add | detail | dice | settings)
 │       ├── main.tsx            # React entry point
@@ -58,9 +62,6 @@ root
 │       │   └── Settings.tsx    # API key management, export JSON backup, import from file
 │       └── styles/
 │           └── global.css      # All styles incl. dark, light, tron themes
-│
-└── server/                     # LEGACY — not used at runtime
-    └── ...                     # Express + SQLite backend (kept for reference)
 ```
 
 ## Client-Side Architecture
@@ -131,13 +132,21 @@ cd client && npx serve dist   # Serve built files locally
 - **API key is visible** in browser DevTools Network tab (acceptable for personal app with free-tier key).
 - **No secrets in build output** — safe to deploy as a public static site.
 - **No server-side code** — eliminates SQL injection, SSRF, and other server-side vulnerabilities.
-- **HTTPS recommended** for deployment (GitHub Pages and Azure SWA provide it automatically).
+- **HTTPS recommended** for deployment (GitHub Pages provides it automatically).
+
+## Deployment
+
+- **Hosted on GitHub Pages** at `https://<user>.github.io/notflix-media-collection/`.
+- **Deployed automatically** via GitHub Actions (`.github/workflows/deploy.yml`) on every push to `main`.
+- **Vite `base` path** is set to `'/notflix-media-collection/'` in `vite.config.ts` — required for correct asset URLs on GitHub Pages.
+- **SPA routing on GitHub Pages** is handled by a `404.html` → `index.html` redirect pair (see `client/public/404.html` and the redirect script in `client/index.html`).
+- To enable Pages on a new repo/fork: Settings → Pages → Source → **GitHub Actions**.
 
 ## Notes for AI Agents
 
 - There is **no backend to start**. The app runs entirely from `client/`.
-- The `server/` directory is legacy code — do not reference it for runtime behavior.
 - When adding new movie fields, update: `db/index.ts` (MovieRecord) → `services/movieService.ts` → `types/index.ts` (Movie + MovieFormData) → `MovieForm.tsx` → `MovieDetail.tsx`.
 - The `omdbService.ts` transforms OMDB's raw response (comma-separated Genre/Actors, "115 min" runtime string, "N/A" placeholders) into clean structured data.
 - The `api/index.ts` facade keeps the same interface (`moviesApi`, `searchApi`, `settingsApi`) so components don't import services directly.
 - Data lives in IndexedDB — clearing browser data or switching browsers means starting fresh (use export/import for portability).
+- The Vite `base` path must match the GitHub repo name. If the repo is renamed, update `base` in `vite.config.ts` and the `pathSegmentsToKeep` value in `client/public/404.html`.
